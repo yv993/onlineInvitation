@@ -1451,7 +1451,7 @@ All of it is built in here:
 - **`/guests`** — the couple's dashboard: answers, guests coming, total
   headcount, declines, the full table newest-first. Gated on
   `RSVP_ADMIN_KEY` (constant-time compare); without the right key the list is
-  never in the HTML. Dev key: `kniq-dev-2026`.
+  never in the HTML. Set your own long random value in the git-ignored `.env.local`; never write it here.
 - **CSV export Excel opens cleanly** — `/api/rsvp/export` starts with the
   UTF-8 BOM (without it Excel renders every Armenian name as mojibake),
   quotes per RFC 4180, CRLF line ends.

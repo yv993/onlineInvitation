@@ -21,7 +21,14 @@ import { xlsx } from "@/lib/server/xlsx";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+// Formula guard (security audit 2026-12-11): a guest's answer that starts
+// with = + - @ or a tab/CR would run as a formula when Excel opens the file.
+// A leading apostrophe makes it plain text. Numbers are ours, so they pass.
+const q = (v: string | number) => {
+  let t = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return `"${t.replace(/"/g, '""')}"`;
+};
 
 export async function GET(req: Request) {
   const url = new URL(req.url);

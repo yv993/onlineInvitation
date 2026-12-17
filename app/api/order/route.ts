@@ -23,6 +23,21 @@ export const dynamic = "force-dynamic";
 
 const MIN_MS = 3000; // this form is five fields; nobody real finishes in 3s
 
+// Server-side limit per IP (security audit 2026-12-11, finding 6): the
+// honeypot and dwell time stop simple bots, not a script that waits 3 s.
+// Same in-memory window as /api/link; on Vercel each instance keeps its own.
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_PER_WINDOW = 6;
+const hits = new Map<string, number[]>();
+function limited(key: string): boolean {
+  const now = Date.now();
+  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 500) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > WINDOW_MS) hits.delete(k);
+  return recent.length > MAX_PER_WINDOW;
+}
+
 /** Control-character strip, escape-free (see the RSVP route's history). */
 function clean(v: unknown, max: number): string {
   if (typeof v !== "string") return "";
@@ -44,6 +59,8 @@ const ok = (delivered: boolean, stored = false) =>
   Response.json({ ok: true, delivered, stored }, { headers: { "cache-control": "no-store" } });
 
 export async function POST(req: Request) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+  if (limited(ip)) return Response.json({ ok: false, error: "slow down" }, { status: 429 });
   let b: Record<string, unknown>;
   try {
     b = (await req.json()) as Record<string, unknown>;
